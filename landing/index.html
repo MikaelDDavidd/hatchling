@@ -140,7 +140,7 @@
   /* ícones dos recursos: cada um mexe de um jeito no hover */
   .feat svg,.feat .feat-hatch{width:64px;height:64px;color:var(--ink);overflow:visible}
   .feat b{font-size:22px;line-height:1.15;font-weight:700;letter-spacing:-.4px}
-  .feat *{transition:transform .35s cubic-bezier(.34,1.4,.64,1),opacity .25s,stroke-dashoffset .5s ease}
+  .feat *{transition:transform .35s cubic-bezier(.34,1.4,.64,1),opacity .25s,stroke-dashoffset .5s ease,filter .25s}
   .feat .dot{transform-box:fill-box;transform-origin:center}
   .feat:hover .dot{animation:wave .7s ease-in-out}
   .feat:hover .dot:nth-child(2){animation-delay:.08s}
@@ -158,9 +158,9 @@
   .feat:hover .node{transform:scale(1.35)}
   .feat .branch{stroke-dasharray:22;stroke-dashoffset:0}
   .feat:hover .branch{animation:recheck .6s ease}
-  .feat:hover .waves{opacity:0;transform:translateX(3px)}
-  .feat .mute{opacity:0;transform:scale(.6);transform-box:fill-box;transform-origin:center}
-  .feat:hover .mute{opacity:1;transform:none}
+  .feat:hover .waves{opacity:0;transform:translateX(3px);filter:blur(2px)}
+  .feat .mute{opacity:0;transform:scale(.6);filter:blur(2px);transform-box:fill-box;transform-origin:center}
+  .feat:hover .mute{opacity:1;transform:none;filter:none}
   .feat:hover .chev{transform:translateX(3px)}
   .feat .caret{animation:none}
   .feat:hover .caret{animation:blinkc .8s steps(1) infinite}
