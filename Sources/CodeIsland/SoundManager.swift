@@ -36,7 +36,9 @@ class SoundManager {
     /// Called from AppState.handleEvent() to trigger appropriate sounds
     func handleEvent(_ eventName: String) {
         guard defaults.bool(forKey: SettingsKey.soundEnabled) else { return }
-        guard let entry = Self.eventSounds.first(where: { $0.event == eventName }) else { return }
+        // A turn that dies on an API error sounds like a failure, not like a finished task.
+        let name = eventName == "StopFailure" ? "PostToolUseFailure" : eventName
+        guard let entry = Self.eventSounds.first(where: { $0.event == name }) else { return }
         guard defaults.bool(forKey: entry.key) else { return }
         play(entry.sound)
     }
