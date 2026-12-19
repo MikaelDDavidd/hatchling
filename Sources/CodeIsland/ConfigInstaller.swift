@@ -108,6 +108,7 @@ struct ConfigInstaller {
                 ("PermissionRequest", 86400, false),
                 ("PermissionDenied", 5, true),
                 ("Stop", 5, true),
+                ("StopFailure", 5, true),
                 ("SubagentStart", 5, true),
                 ("SubagentStop", 5, true),
                 ("SessionStart", 5, false),
@@ -116,6 +117,7 @@ struct ConfigInstaller {
                 ("PreCompact", 5, true),
             ],
             versionedEvents: [
+                "StopFailure": "2.1.78",
                 "PermissionDenied": "2.1.89",
                 "PostToolUseFailure": "2.1.89",
             ]

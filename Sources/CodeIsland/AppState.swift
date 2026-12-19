@@ -889,7 +889,7 @@ final class AppState {
                     || questionQueue.contains { $0.event.sessionId == sessionId }
                 if !stillWaiting,
                    sessions[sessionId]?.status == .waitingApproval || sessions[sessionId]?.status == .waitingQuestion {
-                    sessions[sessionId]?.status = (en == "Stop") ? .idle : .processing
+                    sessions[sessionId]?.status = (en == "Stop" || en == "StopFailure") ? .idle : .processing
                     sessions[sessionId]?.currentTool = nil
                     sessions[sessionId]?.toolDescription = nil
                 }
@@ -912,7 +912,7 @@ final class AppState {
            SessionTitleStore.supports(provider: provider) {
             // Titles are written around a prompt or at the end of a turn; tool hooks in
             // between only re-check now and then.
-            let titleEvents: Set<String> = ["Stop", "SessionStart", "UserPromptSubmit"]
+            let titleEvents: Set<String> = ["Stop", "StopFailure", "SessionStart", "UserPromptSubmit"]
             let force = titleEvents.contains(EventNormalizer.normalize(event.eventName))
             refreshProviderTitle(for: sessionId, force: force)
         }
@@ -921,7 +921,7 @@ final class AppState {
         // (reducer can't check activeSessionId since it's AppState-local)
         if sessions[sessionId]?.status == .idle && activeSessionId == sessionId {
             let eventName = EventNormalizer.normalize(event.eventName)
-            if eventName != "Stop" {
+            if eventName != "Stop" && eventName != "StopFailure" {
                 activeSessionId = mostActiveSessionId()
             }
         }
@@ -1355,7 +1355,7 @@ final class AppState {
         switch en {
         case "UserPromptSubmit":
             return true
-        case "Stop":
+        case "Stop", "StopFailure":
             return incoming.agentId == nil
         case "SubagentStop":
             return pending.agentId != nil && pending.agentId == incoming.agentId

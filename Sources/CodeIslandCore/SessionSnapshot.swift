@@ -578,7 +578,9 @@ public func reduceEvent(
             sessions[sessionId]?.addRecentMessage(ChatMessage(isUser: false, text: text))
         }
         sessions[sessionId]?.status = .processing
-    case "Stop":
+    // StopFailure replaces Stop when the turn dies on an API error (rate limit, overload,
+    // auth); its last_assistant_message is the error text.
+    case "Stop", "StopFailure":
         // Detect ESC/Ctrl+C interruption
         let stopReason = event.rawJSON["stop_reason"] as? String ?? ""
         sessions[sessionId]?.interrupted = (stopReason == "user" || stopReason == "interrupted")
@@ -587,7 +589,7 @@ public func reduceEvent(
         sessions[sessionId]?.toolDescription = nil
         let assistantMsg = firstStringFromEvent(
             event,
-            keys: ["last_assistant_message", "text", "message", "summary"],
+            keys: ["last_assistant_message", "text", "message", "summary", "error"],
             includeNested: true
         )
         if let msg = assistantMsg {
@@ -699,7 +701,7 @@ public func reduceEvent(
     effects.append(.playSound(eventName))
 
     // Switch display to the session that just had activity
-    if eventName == "Stop" {
+    if eventName == "Stop" || eventName == "StopFailure" {
         // Stop event: keep activeSessionId on completed session (set by enqueueCompletion)
     } else if sessions[sessionId]?.status != .idle {
         effects.append(.setActiveSession(sessionId: sessionId))
