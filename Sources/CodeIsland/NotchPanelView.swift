@@ -55,11 +55,10 @@ struct NotchPanelView: View {
     /// Minimum wing width needed to display compact bar content
     private var compactWingWidth: CGFloat { mascotSize + 14 }
 
-    /// Effective notch width — applies user scale on non-notch screens (#56).
+    /// Notch width with the user's scale applied. A real notch only ever gets wider.
     private var effectiveNotchW: CGFloat {
-        guard !hasNotch else { return notchW }
-        let scale = CGFloat(max(collapsedWidthScale, 50)) / 100.0
-        return notchW * scale
+        let percent = ScreenDetector.effectiveWidthScale(collapsedWidthScale, hasNotch: hasNotch)
+        return notchW * CGFloat(percent) / 100
     }
 
     /// Width needed by the left wing: the one global Hatch.

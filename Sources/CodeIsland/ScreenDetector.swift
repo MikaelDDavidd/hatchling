@@ -14,6 +14,19 @@ struct ScreenDetector {
         return min(max(screenW * 0.14, 160), 240)
     }
 
+    /// Percentages the width setting accepts. A real notch can only be widened: below 100% the
+    /// bar's content would sit behind the cutout.
+    static func widthScaleRange(hasNotch: Bool) -> ClosedRange<Int> {
+        hasNotch ? 100...150 : 50...150
+    }
+
+    /// The saved percentage as it applies to a screen. The setting is shared by every display,
+    /// so a value picked on a non-notch one may be out of range on the built-in one.
+    static func effectiveWidthScale(_ percent: Int, hasNotch: Bool) -> Int {
+        let range = widthScaleRange(hasNotch: hasNotch)
+        return min(max(percent, range.lowerBound), range.upperBound)
+    }
+
     static func autoPreferredIndex(candidates: [Candidate], activeWindowBounds: CGRect?) -> Int? {
         guard !candidates.isEmpty else { return nil }
 

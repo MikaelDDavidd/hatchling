@@ -604,7 +604,9 @@ class PanelWindowController: NSObject, NSWindowDelegate {
     }
 
     /// Choose which screen to display on based on displayChoice setting
-    private func chosenScreen() -> NSScreen {
+    private func chosenScreen() -> NSScreen { Self.currentScreen() }
+
+    static func currentScreen() -> NSScreen {
         let choice = SettingsManager.shared.displayChoice
 
         // Handle specific screen index: "screen_0", "screen_1", etc.
