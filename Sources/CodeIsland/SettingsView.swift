@@ -1404,6 +1404,21 @@ private struct SoundPage: View {
     @AppStorage(SettingsKey.soundPromptSubmit) private var soundPromptSubmit = SettingsDefaults.soundPromptSubmit
     @AppStorage(SettingsKey.soundBoot) private var soundBoot = SettingsDefaults.soundBoot
     @AppStorage(SettingsKey.soundMuteDuringCalls) private var soundMuteDuringCalls = SettingsDefaults.soundMuteDuringCalls
+    @AppStorage(SettingsKey.quietHoursEnabled) private var quietHoursEnabled = SettingsDefaults.quietHoursEnabled
+    @AppStorage(SettingsKey.quietHoursStart) private var quietHoursStart = SettingsDefaults.quietHoursStart
+    @AppStorage(SettingsKey.quietHoursEnd) private var quietHoursEnd = SettingsDefaults.quietHoursEnd
+
+    /// A time of day kept as minutes after midnight, as a date for the picker.
+    private func timeOfDay(_ minutes: Binding<Int>) -> Binding<Date> {
+        let midnight = Calendar.current.startOfDay(for: Date())
+        return Binding(
+            get: { Calendar.current.date(byAdding: .minute, value: minutes.wrappedValue, to: midnight) ?? midnight },
+            set: {
+                let time = Calendar.current.dateComponents([.hour, .minute], from: $0)
+                minutes.wrappedValue = (time.hour ?? 0) * 60 + (time.minute ?? 0)
+            }
+        )
+    }
 
     var body: some View {
         Form {
@@ -1435,6 +1450,21 @@ private struct SoundPage: View {
             }
 
             if soundEnabled {
+                Section {
+                    Toggle(isOn: $quietHoursEnabled) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(l10n["quiet_hours"])
+                            Text(l10n["quiet_hours_desc"])
+                                .font(.system(size: 11))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    if quietHoursEnabled {
+                        DatePicker(l10n["quiet_hours_start"], selection: timeOfDay($quietHoursStart), displayedComponents: .hourAndMinute)
+                        DatePicker(l10n["quiet_hours_end"], selection: timeOfDay($quietHoursEnd), displayedComponents: .hourAndMinute)
+                    }
+                }
+
                 Section(l10n["sessions"]) {
                     SoundEventRow(title: l10n["session_start"], subtitle: l10n["new_claude_session"], soundName: "chip_start", isOn: $soundSessionStart)
                     SoundEventRow(title: l10n["task_complete"], subtitle: l10n["ai_completed_reply"], soundName: "notchy_complete", isOn: $soundTaskComplete)
