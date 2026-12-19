@@ -700,6 +700,58 @@ private struct CompactRightWing: View {
     }
 }
 
+/// The agent's checklist on its card: one segment a step, the count and the step it is on.
+private struct TaskProgressRow: View {
+    let progress: TaskProgress
+    let color: Color
+
+    /// Past this many steps the segments are too thin to tell apart.
+    private let maxSegments = 24
+
+    var body: some View {
+        HStack(spacing: 8) {
+            track.frame(width: 140, height: 3)
+            Text("\(progress.done)/\(progress.total)")
+                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(.white.opacity(0.62))
+                .fixedSize()
+            Text(progress.label)
+                .font(.system(size: 10.5))
+                .foregroundStyle(.white.opacity(0.42))
+                .lineLimit(1)
+                .truncationMode(.tail)
+            Spacer(minLength: 0)
+        }
+        .frame(height: 12)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private var track: some View {
+        if progress.total <= maxSegments {
+            HStack(spacing: 2) {
+                ForEach(0..<progress.total, id: \.self) { index in
+                    RoundedRectangle(cornerRadius: 2).fill(fill(index))
+                }
+            }
+        } else {
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 2).fill(.white.opacity(0.10))
+                    RoundedRectangle(cornerRadius: 2).fill(.white.opacity(0.62))
+                        .frame(width: geo.size.width * CGFloat(progress.done) / CGFloat(progress.total))
+                }
+            }
+        }
+    }
+
+    private func fill(_ index: Int) -> Color {
+        if index < progress.done { return .white.opacity(0.62) }
+        return index == progress.done && progress.hasCurrent ? color : .white.opacity(0.10)
+    }
+}
+
 private struct ContextProgressTrack: View {
     let pct: Int
     let color: Color
@@ -2091,7 +2143,7 @@ private struct SessionsExpandLink: View {
     }
 }
 
-private struct SessionCard: View {
+struct SessionCard: View {
     let sessionId: String
     let session: SessionSnapshot
     var appState: AppState
@@ -2263,6 +2315,11 @@ private struct SessionCard: View {
                 .contentTransition(.opacity)
                 .animation(.easeOut(duration: 0.25), value: moment.now)
                 .padding(.top, 8)
+            if !isIdle, let progress = session.taskProgress {
+                TaskProgressRow(progress: progress,
+                                color: Color(nsColor: HatchlingMascotView.eyeColor(for: session.source)))
+                    .padding(.top, 8)
+            }
             footerRow(task: moment.task != moment.now ? moment.task : nil)
                 .padding(.top, 4)
         }
@@ -2283,6 +2340,13 @@ private struct SessionCard: View {
                     .tracking(0.2)
                     .foregroundStyle(.white.opacity(0.48))
                     .lineLimit(1)
+                if let effort = session.effort {
+                    Text(effort)
+                        .font(.system(size: fontSize - 1.5, design: .monospaced))
+                        .tracking(0.2)
+                        .foregroundStyle(.white.opacity(0.34))
+                        .lineLimit(1)
+                }
                 ContextProgressTrack(pct: usage.pct, color: usage.color)
                     .frame(width: 60, height: 3)
                 Text("\(usage.pct)%")

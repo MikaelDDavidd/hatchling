@@ -35,6 +35,10 @@ public struct SessionSnapshot {
     public var lastActivity: Date = Date()
     public var cwd: String?
     public var model: String?
+    /// Reasoning effort of the main agent, as its hooks report it.
+    public var effort: String?
+    /// The agent's own checklist.
+    public var tasks: [AgentTask] = []
     public var permissionMode: String?
     public var toolHistory: [ToolHistoryEntry] = []
     public var subagents: [String: SubagentState] = [:]
@@ -505,6 +509,7 @@ public func reduceEvent(
     // Update this session's state
     switch eventName {
     case "UserPromptSubmit":
+        sessions[sessionId]?.dropFinishedTasks()
         sessions[sessionId]?.interrupted = false
         sessions[sessionId]?.status = .processing
         sessions[sessionId]?.currentTool = nil
@@ -529,6 +534,7 @@ public func reduceEvent(
             sessions[sessionId]?.toolDescription = event.toolDescription
         }
     case "PostToolUse":
+        sessions[sessionId]?.applyTaskTool(event)
         if let tool = sessions[sessionId]?.currentTool {
             let desc = sessions[sessionId]?.toolDescription
             sessions[sessionId]?.recordTool(tool, description: desc, success: true, agentType: nil, maxHistory: maxHistory)
@@ -740,6 +746,11 @@ public func extractMetadata(into sessions: inout [String: SessionSnapshot], sess
     }
     if let model = event.rawJSON["model"] as? String, !model.isEmpty {
         sessions[sessionId]?.model = model
+    }
+    // A subagent may run at another level than the session it belongs to.
+    if event.agentId == nil,
+       let effort = (event.rawJSON["effort"] as? [String: Any])?["level"] as? String, !effort.isEmpty {
+        sessions[sessionId]?.effort = effort
     }
     if let mode = event.rawJSON["permission_mode"] as? String {
         sessions[sessionId]?.permissionMode = mode

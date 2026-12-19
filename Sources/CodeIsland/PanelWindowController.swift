@@ -162,7 +162,8 @@ class PanelWindowController: NSObject, NSWindowDelegate {
         // content sizes itself, so a taller window costs nothing when the chat is closed — but
         // without the headroom `.clipped()` would cut the conversation off.
         let chatMinimum: CGFloat = 620
-        let maxH = max(chatMinimum, max(300, maxSessions * 90 + chromeHeight))
+        // A card with a checklist is taller than 90; never taller than the screen.
+        let maxH = min(screen.frame.height, max(chatMinimum, max(300, maxSessions * 125 + chromeHeight)))
         let screenW = screen.frame.width
         let width = min(NotchBarLayout.maxPanelWidth, screenW - 40)
         return NSSize(width: width, height: maxH)

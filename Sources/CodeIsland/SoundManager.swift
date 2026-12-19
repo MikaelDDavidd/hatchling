@@ -1,4 +1,5 @@
 import AppKit
+import CodeIslandCore
 
 /// Plays 8-bit sound effects in response to hook events
 @MainActor
@@ -67,12 +68,23 @@ class SoundManager {
         sound.play()
     }
 
+    private var isQuietTime: Bool {
+        guard defaults.bool(forKey: SettingsKey.quietHoursEnabled) else { return false }
+        let now = Calendar.current.dateComponents([.hour, .minute], from: Date())
+        return QuietHours.contains(
+            minute: (now.hour ?? 0) * 60 + (now.minute ?? 0),
+            start: defaults.integer(forKey: SettingsKey.quietHoursStart),
+            end: defaults.integer(forKey: SettingsKey.quietHoursEnd)
+        )
+    }
+
     /// Play a named WAV with volume control, checking for custom sound first.
     ///
     /// `previews` bypass the call/debounce guards — the user explicitly asked to
     /// hear that sound in Settings.
     private func play(_ name: String, isPreview: Bool = false) {
         if !isPreview {
+            if isQuietTime { return }
             if defaults.bool(forKey: SettingsKey.soundMuteDuringCalls),
                MicrophoneActivityMonitor.isInputDeviceActive {
                 return

@@ -55,6 +55,9 @@ enum SettingsKey {
     static let soundBoot = "soundBoot"
     // Stay silent while the default input device is in use (i.e. you're on a call)
     static let soundMuteDuringCalls = "soundMuteDuringCalls"
+    static let quietHoursEnabled = "quietHoursEnabled"
+    static let quietHoursStart = "quietHoursStart"
+    static let quietHoursEnd = "quietHoursEnd"
 
     // Shortcuts (per-action: shortcut_{action}_enabled, shortcut_{action}_keyCode, shortcut_{action}_modifiers)
     static func shortcutEnabled(_ action: String) -> String { "shortcut_\(action)_enabled" }
@@ -153,6 +156,9 @@ struct SettingsDefaults {
     static let soundPromptSubmit = false
     static let soundBoot = true
     static let soundMuteDuringCalls = true
+    static let quietHoursEnabled = false
+    static let quietHoursStart = 22 * 60
+    static let quietHoursEnd = 8 * 60
 
     static let rotationInterval = 5
 
@@ -216,6 +222,9 @@ class SettingsManager {
             SettingsKey.soundPromptSubmit: SettingsDefaults.soundPromptSubmit,
             SettingsKey.soundBoot: SettingsDefaults.soundBoot,
             SettingsKey.soundMuteDuringCalls: SettingsDefaults.soundMuteDuringCalls,
+            SettingsKey.quietHoursEnabled: SettingsDefaults.quietHoursEnabled,
+            SettingsKey.quietHoursStart: SettingsDefaults.quietHoursStart,
+            SettingsKey.quietHoursEnd: SettingsDefaults.quietHoursEnd,
             SettingsKey.rotationInterval: SettingsDefaults.rotationInterval,
             SettingsKey.maxToolHistory: SettingsDefaults.maxToolHistory,
             SettingsKey.animationsMode: SettingsDefaults.animationsMode,
