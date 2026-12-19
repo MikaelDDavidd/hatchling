@@ -39,8 +39,8 @@
 
   <h2>Between the Mac and the iPhone</h2>
   <p>When you turn on the iPhone connection, the Mac sends that same session information to a relay server, which forwards it to the phones you paired. The relay keeps it in memory only while it is passing it on. It does not store session content, prompts or code.</p>
-  <p>The relay stores, for each paired phone: a name for the device, a hash of its access token, when it was paired and when it was last seen. Disconnecting a phone from the Mac deletes that entry.</p>
-  <p>Push notifications carry only the project name and the kind of request, never the command or the code. They are delivered by Apple's push service.</p>
+  <p>The relay stores, for each paired phone: a name for the device, a hash of its access token, when it was paired, when it was last seen and, on iPhone, the address Apple gives it for notifications. Disconnecting a phone from the Mac deletes that entry.</p>
+  <p>Push notifications carry only the project name, the kind of request and the tool name, never the command or the code. They are delivered by Apple's push service.</p>
 
   <h2>On the iPhone</h2>
   <p>The camera is used only to read the pairing QR code shown on the Mac. Nothing is recorded or uploaded. The app keeps its access token on the device.</p>
@@ -57,8 +57,8 @@
     <p>O app lê o status que as suas ferramentas de código informam pelos hooks: nome da sessão, ferramenta em uso, pedidos de aprovação e perguntas. Tudo fica no seu Mac. O token que liga o Mac ao celular fica no Keychain do macOS.</p>
     <h2>Entre o Mac e o iPhone</h2>
     <p>Quando você liga a conexão com o celular, o Mac manda essas mesmas informações para um servidor de retransmissão, que repassa aos celulares pareados. O servidor só guarda isso na memória enquanto repassa. Ele não armazena conteúdo de sessão, prompt nem código.</p>
-    <p>Para cada celular pareado, o servidor guarda: um nome para o aparelho, um hash do token de acesso, quando foi pareado e quando apareceu pela última vez. Desconectar o celular pelo Mac apaga esse registro.</p>
-    <p>As notificações levam só o nome do projeto e o tipo de pedido, nunca o comando ou o código. Quem entrega é o serviço de notificações da Apple.</p>
+    <p>Para cada celular pareado, o servidor guarda: um nome para o aparelho, um hash do token de acesso, quando foi pareado, quando apareceu pela última vez e, no iPhone, o endereço que a Apple dá para as notificações. Desconectar o celular pelo Mac apaga esse registro.</p>
+    <p>As notificações levam só o nome do projeto, o tipo de pedido e o nome da ferramenta, nunca o comando ou o código. Quem entrega é o serviço de notificações da Apple.</p>
     <h2>No iPhone</h2>
     <p>A câmera é usada só para ler o QR de pareamento que aparece no Mac. Nada é gravado nem enviado. O app guarda o token de acesso no próprio aparelho.</p>
     <h2>Contato</h2>
