@@ -269,6 +269,8 @@ struct ConfigInstaller {
                 ("userPromptSubmitted", 5, false),
                 ("preToolUse", 5, false),
                 ("postToolUse", 5, true),
+                ("agentStop", 5, true),
+                ("notification", 5, true),
                 ("errorOccurred", 5, true),
             ]
         ),
@@ -327,6 +329,8 @@ struct ConfigInstaller {
                 ("userPromptSubmitted", 5, false),
                 ("preToolUse", 5, false),
                 ("postToolUse", 5, true),
+                ("agentStop", 5, true),
+                ("notification", 5, true),
                 ("errorOccurred", 5, true),
             ]
         }
