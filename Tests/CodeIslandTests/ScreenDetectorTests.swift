@@ -68,4 +68,17 @@ final class ScreenDetectorTests: XCTestCase {
 
         XCTAssertEqual(index, 1)
     }
+
+    func testWidthScaleWidensARealNotchButNeverNarrowsIt() {
+        XCTAssertEqual(ScreenDetector.effectiveWidthScale(50, hasNotch: true), 100)
+        XCTAssertEqual(ScreenDetector.effectiveWidthScale(100, hasNotch: true), 100)
+        XCTAssertEqual(ScreenDetector.effectiveWidthScale(130, hasNotch: true), 130)
+    }
+
+    func testWidthScaleKeepsItsFullRangeWithoutANotch() {
+        XCTAssertEqual(ScreenDetector.effectiveWidthScale(50, hasNotch: false), 50)
+        XCTAssertEqual(ScreenDetector.effectiveWidthScale(150, hasNotch: false), 150)
+        XCTAssertEqual(ScreenDetector.effectiveWidthScale(0, hasNotch: false), 50)
+        XCTAssertEqual(ScreenDetector.effectiveWidthScale(400, hasNotch: false), 150)
+    }
 }

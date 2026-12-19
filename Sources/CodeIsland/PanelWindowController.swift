@@ -164,7 +164,7 @@ class PanelWindowController: NSObject, NSWindowDelegate {
         let chatMinimum: CGFloat = 620
         let maxH = max(chatMinimum, max(300, maxSessions * 90 + chromeHeight))
         let screenW = screen.frame.width
-        let width = min(620, screenW - 40)
+        let width = min(NotchBarLayout.maxPanelWidth, screenW - 40)
         return NSSize(width: width, height: maxH)
     }
 
@@ -604,7 +604,9 @@ class PanelWindowController: NSObject, NSWindowDelegate {
     }
 
     /// Choose which screen to display on based on displayChoice setting
-    private func chosenScreen() -> NSScreen {
+    private func chosenScreen() -> NSScreen { Self.currentScreen() }
+
+    static func currentScreen() -> NSScreen {
         let choice = SettingsManager.shared.displayChoice
 
         // Handle specific screen index: "screen_0", "screen_1", etc.

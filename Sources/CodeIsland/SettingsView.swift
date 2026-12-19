@@ -876,6 +876,17 @@ private struct AppearancePage: View {
     @AppStorage(SettingsKey.collapsedWidthScale) private var collapsedWidthScale = SettingsDefaults.collapsedWidthScale
     @AppStorage(SettingsKey.notchHeightMode) private var notchHeightModeRaw = SettingsDefaults.notchHeightMode
     @AppStorage(SettingsKey.customNotchHeight) private var customNotchHeight = SettingsDefaults.customNotchHeight
+    /// Whether the panel is on a display with a real notch, which can be widened but not narrowed.
+    @State private var panelOnNotch = ScreenDetector.screenHasNotch(PanelWindowController.currentScreen())
+
+    private var widthScale: Int {
+        ScreenDetector.effectiveWidthScale(collapsedWidthScale, hasNotch: panelOnNotch)
+    }
+
+    private var widthScaleRange: ClosedRange<Double> {
+        let range = ScreenDetector.widthScaleRange(hasNotch: panelOnNotch)
+        return Double(range.lowerBound)...Double(range.upperBound)
+    }
 
     private var notchHeightMode: Binding<NotchHeightMode> {
         Binding(
@@ -909,15 +920,15 @@ private struct AppearancePage: View {
                     HStack {
                         Text(l10n["collapsed_width_scale"])
                         Spacer()
-                        Text("\(collapsedWidthScale)%")
+                        Text("\(widthScale)%")
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
                     }
                     Slider(value: Binding(
-                        get: { Double(collapsedWidthScale) },
+                        get: { Double(widthScale) },
                         set: { collapsedWidthScale = Int($0) }
-                    ), in: 50...150, step: 10)
-                    Text(l10n["collapsed_width_scale_desc"])
+                    ), in: widthScaleRange, step: 10)
+                    Text(l10n[panelOnNotch ? "collapsed_width_scale_notch_desc" : "collapsed_width_scale_desc"])
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -971,6 +982,14 @@ private struct AppearancePage: View {
             }
         }
         .formStyle(.grouped)
+        .onAppear(perform: refreshPanelScreen)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
+            refreshPanelScreen()
+        }
+    }
+
+    private func refreshPanelScreen() {
+        panelOnNotch = ScreenDetector.screenHasNotch(PanelWindowController.currentScreen())
     }
 }
 
