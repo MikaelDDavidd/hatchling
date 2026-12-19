@@ -563,7 +563,7 @@ private struct CompactLeftWing: View {
                     // Whole, then shortened, then nothing: the right side already says what
                     // the session is doing, so a two-letter stub adds only noise.
                     ViewThatFits(in: .horizontal) {
-                        name.frame(maxWidth: 160)
+                        name.frame(maxWidth: 160, alignment: .leading)
                         name.frame(minWidth: 40, idealWidth: 40, maxWidth: 160, alignment: .leading)
                         Color.clear.frame(width: 0, height: 0)
                     }
@@ -904,7 +904,7 @@ private struct NotchIconButton: View {
 
 // MARK: - Idle Indicator Bar
 
-private struct IdleIndicatorBar: View {
+struct IdleIndicatorBar: View {
     let mascotSize: CGFloat
     let compactWingWidth: CGFloat
     let notchW: CGFloat
