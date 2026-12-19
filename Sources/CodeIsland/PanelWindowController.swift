@@ -164,7 +164,7 @@ class PanelWindowController: NSObject, NSWindowDelegate {
         let chatMinimum: CGFloat = 620
         let maxH = max(chatMinimum, max(300, maxSessions * 90 + chromeHeight))
         let screenW = screen.frame.width
-        let width = min(620, screenW - 40)
+        let width = min(NotchBarLayout.maxPanelWidth, screenW - 40)
         return NSSize(width: width, height: maxH)
     }
 

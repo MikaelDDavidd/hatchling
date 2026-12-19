@@ -15,6 +15,7 @@ struct NotchPanelView: View {
     @AppStorage(SettingsKey.hideWhenNoSession) private var hideWhenNoSession = SettingsDefaults.hideWhenNoSession
     @AppStorage(SettingsKey.showToolStatus) private var showToolStatus = SettingsDefaults.showToolStatus
     @AppStorage(SettingsKey.collapsedWidthScale) private var collapsedWidthScale = SettingsDefaults.collapsedWidthScale
+    @AppStorage(SettingsKey.autoAcceptPermissions) private var autoAcceptPermissions = SettingsDefaults.autoAcceptPermissions
     @AppStorage(SettingsKey.hapticOnHover) private var hapticOnHover = SettingsDefaults.hapticOnHover
     @AppStorage(SettingsKey.hapticIntensity) private var hapticIntensity = SettingsDefaults.hapticIntensity
     @AppStorage(SettingsKey.selectedPanelTab) private var selectedPanelTab = SettingsDefaults.selectedPanelTab
@@ -75,8 +76,31 @@ struct NotchPanelView: View {
         return 90 // "Murmuring…"
     }
 
-    /// Total panel width — adapts based on state and screen geometry
+    /// Total panel width. On a real notch it also guarantees that both wings fit beside it.
     private var panelWidth: CGFloat {
+        guard hasNotch else { return proposedWidth }
+        let wing: CGFloat
+        if shouldShowExpanded {
+            wing = NotchBarLayout.headerWing
+        } else if showIdleIndicator {
+            wing = idleHovered ? NotchBarLayout.idleHoveredWing : compactWingWidth
+        } else if !isActive {
+            return proposedWidth
+        } else if UsageAlertCenter.shared.pending != nil {
+            wing = NotchBarLayout.alertWing
+        } else {
+            wing = autoAcceptPermissions ? NotchBarLayout.badgeWing : leftWingWidth
+        }
+        let width = NotchBarLayout.barWidth(proposed: proposedWidth, notchWidth: notchW, wing: wing)
+        return min(width, NotchBarLayout.maxPanelWidth, screenWidth - 40)
+    }
+
+    /// Room on each side of a real notch; nil where there is nothing to avoid.
+    private var wingLimit: CGFloat? {
+        hasNotch ? NotchBarLayout.wingWidth(barWidth: panelWidth, notchWidth: notchW) : nil
+    }
+
+    private var proposedWidth: CGFloat {
         let nw = effectiveNotchW
         let maxWidth = min(620, screenWidth - 40)
         if shouldShowExpanded { return min(max(nw + 200, 580), maxWidth) }
@@ -95,8 +119,10 @@ struct NotchPanelView: View {
                     // Active: compact bar — wider version when expanded
                     HStack(spacing: 0) {
                         CompactLeftWing(appState: appState, expanded: shouldShowExpanded, mascotSize: mascotSize, hasNotch: hasNotch, showToolStatus: showToolStatus)
-                        if hasNotch && !shouldShowExpanded {
-                            Spacer(minLength: notchW)
+                            .frame(width: wingLimit, alignment: .leading)
+                            .clipped()
+                        if hasNotch {
+                            Spacer(minLength: 0)
                         } else if !shouldShowExpanded && showToolStatus {
                             CompactToolStatus(appState: appState)
                             Spacer(minLength: 0)
@@ -104,6 +130,8 @@ struct NotchPanelView: View {
                             Spacer(minLength: 0)
                         }
                         CompactRightWing(appState: appState, expanded: shouldShowExpanded, hasNotch: hasNotch)
+                            .frame(width: wingLimit, alignment: .trailing)
+                            .clipped()
                     }
                     .frame(height: notchHeight)
                 } else if showIdleIndicator {
@@ -483,6 +511,7 @@ private struct CompactLeftWing: View {
         return appState.sessions[sid]
     }
     private var displaySource: String { displaySession?.source ?? appState.primarySource }
+    @AppStorage(SettingsKey.autoAcceptPermissions) private var autoAcceptPermissions = SettingsDefaults.autoAcceptPermissions
     @AppStorage(SettingsKey.selectedPanelTab) private var selectedPanelTab = SettingsDefaults.selectedPanelTab
     @ObservedObject private var phonePanel = PhonePanel.shared
     /// Whether a big Hatch is on screen further down — the summary of a finished run, or
@@ -519,18 +548,27 @@ private struct CompactLeftWing: View {
                 MascotView(source: mood.source, status: mood.status, size: mascotSize, global: true)
                     .transition(.opacity)
 
+                // The right side has no room for it next to a notch.
+                if hasNotch, autoAcceptPermissions { YoloBadge() }
+
                 // On notch screens, show tool name from the focus session.
                 // Long MCP names like "mcp__playwright__browser_console_messages"
                 // get shortened & truncated so they don't blow out the layout.
                 if hasNotch, showToolStatus, let tool = shownTool {
-                    Text(shortenToolName(tool))
+                    let name = Text(shortenToolName(tool))
                         .font(.system(size: 10, weight: .medium, design: .monospaced))
                         .foregroundStyle(toolStatusColor(tool))
                         .lineLimit(1)
                         .truncationMode(.middle)
-                        .frame(maxWidth: 160)
-                        .help(tool)
-                        .transition(.opacity)
+                    // Whole, then shortened, then nothing: the right side already says what
+                    // the session is doing, so a two-letter stub adds only noise.
+                    ViewThatFits(in: .horizontal) {
+                        name.frame(maxWidth: 160)
+                        name.frame(minWidth: 40, idealWidth: 40, maxWidth: 160, alignment: .leading)
+                        Color.clear.frame(width: 0, height: 0)
+                    }
+                    .help(tool)
+                    .transition(.opacity)
                 }
             }
         }
@@ -554,6 +592,19 @@ private struct CompactLeftWing: View {
             let newTool = liveTool
             withAnimation(.easeInOut(duration: 0.2)) { shownTool = newTool }
         }
+    }
+}
+
+/// Always visible while permissions are accepted on their own.
+private struct YoloBadge: View {
+    @ObservedObject private var l10n = L10n.shared
+
+    var body: some View {
+        Text("YOLO")
+            .font(.system(size: 9, weight: .bold))
+            .foregroundStyle(Color(red: 1.0, green: 0.55, blue: 0.20))
+            .fixedSize()
+            .help(l10n["yolo_active_help"])
     }
 }
 
@@ -621,13 +672,8 @@ private struct CompactRightWing: View {
                     NSApplication.shared.terminate(nil)
                 }
             } else {
-                // YOLO mode badge — always-visible when auto-accept is on
-                if autoAcceptPermissions {
-                    Text("YOLO")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(Color(red: 1.0, green: 0.55, blue: 0.20))
-                        .help(l10n["yolo_active_help"])
-                }
+                // Beside a notch the badge sits next to Hatch instead.
+                if !hasNotch, autoAcceptPermissions { YoloBadge() }
 
                 if let alert = alerts.pending {
                     Text(alert.text)
@@ -882,17 +928,19 @@ private struct IdleIndicatorBar: View {
             .accessibilityLabel(l10n["open_panel"])
             .padding(.leading, 6)
 
+            // The buttons fill the right side of a notch, so the text goes next to Hatch.
+            if hovered, hasNotch {
+                noAgentsLabel
+                    .padding(.leading, 6)
+                    .transition(.opacity)
+            }
+
             Spacer(minLength: hasNotch ? notchW : 0)
 
             // Right: expanded shows text + buttons, collapsed shows nothing
             if hovered {
                 HStack(spacing: 8) {
-                    // Says why the marker is quiet instead of a bare session count of "0".
-                    Text(l10n["idle_no_agents"])
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.5))
-                        .lineLimit(1)
-                        .fixedSize()
+                    if !hasNotch { noAgentsLabel }
 
                     HStack(spacing: 4) {
                         NotchIconButton(icon: "chevron.down", tooltip: l10n["open_panel"], action: onOpen)
@@ -913,6 +961,15 @@ private struct IdleIndicatorBar: View {
         }
         .frame(height: notchHeight)
         .animation(NotchAnimation.micro, value: hovered)
+    }
+
+    /// Says why the marker is quiet instead of a bare session count of "0".
+    private var noAgentsLabel: some View {
+        Text(l10n["idle_no_agents"])
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(.white.opacity(0.5))
+            .lineLimit(1)
+            .fixedSize()
     }
 }
 
