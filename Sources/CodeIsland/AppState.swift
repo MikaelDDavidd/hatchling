@@ -319,7 +319,7 @@ final class AppState {
         case "codebuddy":  return path.contains("/codebuddy.app/contents/")
         case "codybuddycn": return path.contains("/codebuddycn.app/contents/") || path.contains("/codebuddy.app/contents/")
         case "stepfun":    return path.contains("/stepfun.app/contents/")
-        case "codex":      return path.contains("/codex.app/contents/")
+        case "codex":      return isCodexDesktopPid(pid)
         case "opencode":   return path.contains("/opencode.app/contents/")
         case "antigravity": return path.contains("/antigravity.app/contents/")
         case "workbuddy":   return path.contains("/workbuddy.app/contents/")
@@ -553,8 +553,21 @@ final class AppState {
 
     /// Start monitoring the CLI process for a session.
     /// Prefers the PID captured by the bridge (_ppid), falls back to source-aware process scans by CWD.
+    /// Since Codex CLI 0.157 hooks fire from a server shared by every terminal. Watching it
+    /// would keep a closed terminal's session on screen for as long as the server lives.
+    private func forgetCodexDaemonProcess(for sessionId: String) {
+        guard sessions[sessionId]?.source == "codex",
+              let pid = sessions[sessionId]?.cliPid, pid > 0,
+              let arguments = Self.getProcessArgs(pid),
+              CodexProcess.isSharedDaemon(arguments: arguments) else { return }
+        if processMonitors[sessionId]?.process.pid == pid { stopMonitor(sessionId) }
+        sessions[sessionId]?.cliPid = nil
+        sessions[sessionId]?.cliStartTime = nil
+    }
+
     private func tryMonitorSession(_ sessionId: String) {
         guard sessions[sessionId]?.isRemote != true else { return }
+        forgetCodexDaemonProcess(for: sessionId)
         let currentMonitor = processMonitors[sessionId]?.process
 
         // Primary: use PID from bridge (works for any CLI)
@@ -2813,7 +2826,7 @@ final class AppState {
 
         var bestPath: String?
         var bestDate = Date.distantPast
-        for file in files where file.hasPrefix("session-") && file.hasSuffix(".json") {
+        for file in files where file.hasPrefix("session-") && (file.hasSuffix(".jsonl") || file.hasSuffix(".json")) {
             let fullPath = "\(directory)/\(file)"
             guard let attrs = try? fm.attributesOfItem(atPath: fullPath),
                   let modified = attrs[.modificationDate] as? Date,
@@ -2829,33 +2842,37 @@ final class AppState {
         return (bestPath, bestDate)
     }
 
-    private nonisolated static func readRecentFromGeminiTranscript(path: String) -> (String, String?, [ChatMessage]) {
-        guard let data = FileManager.default.contents(atPath: path),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            return (((path as NSString).lastPathComponent as NSString).deletingPathExtension, nil, [])
-        }
-
-        let sessionId = (json["sessionId"] as? String)
-            ?? (((path as NSString).lastPathComponent as NSString).deletingPathExtension)
-        let model = json["model"] as? String
-        let messages = (json["messages"] as? [[String: Any]]) ?? []
-
-        var combined: [(Int, ChatMessage)] = []
-        for (index, message) in messages.enumerated() {
-            let type = (message["type"] as? String)?.lowercased() ?? ""
-            let text = extractTextContent(from: message["content"])
-                ?? (message["content"] as? String)
-            guard let text, !text.isEmpty else { continue }
-
-            if type == "user" {
-                combined.append((index, ChatMessage(isUser: true, text: text)))
-            } else {
-                combined.append((index, ChatMessage(isUser: false, text: text)))
+    /// The session id, the model and the last three messages of a chat: a JSONL log since
+    /// Gemini CLI 0.39, one JSON document before it.
+    nonisolated static func readRecentFromGeminiTranscript(path: String) -> (String, String?, [ChatMessage]) {
+        let fileId = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
+        let sessionId: String?
+        let records: [[String: Any]]
+        var model: String?
+        if path.hasSuffix(".jsonl") {
+            guard let chat = GeminiChatLog.read(path: path) else { return (fileId, nil, []) }
+            (sessionId, records) = (chat.sessionId, chat.messages)
+        } else {
+            guard let data = FileManager.default.contents(atPath: path),
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                return (fileId, nil, [])
             }
+            sessionId = json["sessionId"] as? String
+            records = (json["messages"] as? [[String: Any]]) ?? []
+            model = json["model"] as? String
         }
 
-        combined.sort { $0.0 < $1.0 }
-        return (sessionId, model, Array(combined.suffix(3).map { $0.1 }))
+        var messages: [ChatMessage] = []
+        for record in records {
+            let type = (record["type"] as? String)?.lowercased() ?? ""
+            // `info`, `error` and `warning` records are the CLI's own notices, not replies.
+            guard !["info", "error", "warning"].contains(type) else { continue }
+            if let latest = record["model"] as? String { model = latest }
+            let text = extractTextContent(from: record["content"]) ?? (record["content"] as? String)
+            guard let text, !text.isEmpty else { continue }
+            messages.append(ChatMessage(isUser: type == "user", text: text))
+        }
+        return (sessionId ?? fileId, model, Array(messages.suffix(3)))
     }
 
     private nonisolated static func findActiveQoderSessions(candidatePids: [pid_t]? = nil) -> [DiscoveredSession] {
@@ -3233,9 +3250,9 @@ final class AppState {
             guard let path = executablePath(for: pid) else { continue }
             let pathLower = path.lowercased()
 
-            // Match 1: Codex Desktop app (native binary)
-            if pathLower.contains("codex.app/contents/") && pathLower.hasSuffix("/codex") {
-                codexPids.append(pid)
+            // Match 1: the binary inside Codex.app or ChatGPT.app
+            if let role = codexBundleRole(pid: pid, path: path) {
+                if role != .helper { codexPids.append(pid) }
                 continue
             }
 
@@ -3387,10 +3404,14 @@ final class AppState {
         return results
     }
 
-    /// True if pid resolves to an executable inside `/Applications/Codex.app`.
+    /// True if pid is the app-server behind the desktop app (`Codex.app` or `ChatGPT.app`).
     private nonisolated static func isCodexDesktopPid(_ pid: pid_t) -> Bool {
         guard let path = executablePath(for: pid) else { return false }
-        return path.lowercased().contains("codex.app/contents/")
+        return codexBundleRole(pid: pid, path: path) == .desktop
+    }
+
+    private nonisolated static func codexBundleRole(pid: pid_t, path: String) -> CodexProcess.BundleRole? {
+        CodexProcess.bundleRole(executablePath: path, arguments: getProcessArgs(pid))
     }
 
     /// Enumerate rollout files modified within the last `withinSeconds`, newest first.

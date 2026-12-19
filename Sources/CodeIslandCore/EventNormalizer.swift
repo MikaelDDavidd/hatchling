@@ -26,6 +26,8 @@ public enum EventNormalizer {
         case "userPromptSubmitted":   return "UserPromptSubmit"
         case "preToolUse":            return "PreToolUse"
         case "postToolUse":           return "PostToolUse"
+        case "agentStop":             return "Stop"
+        case "notification":          return "Notification"
         case "errorOccurred":         return "Notification"
         default:                      return name
         }
